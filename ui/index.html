@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LR 检测工具</title>
+<link rel="stylesheet" href="/ui/style.css">
+</head>
+<body>
+<div id="app">
+
+<!-- Header -->
+<header>
+  <h1>LR 检测工具</h1>
+  <span class="subtitle">HDR 包围曝光 & Panorama 全景检测</span>
+</header>
+
+<!-- Row 1: Catalog Selection -->
+<section class="card">
+  <h2>目录设置</h2>
+  <div class="field">
+    <label>Lightroom Catalog (.lrcat)</label>
+    <div class="file-picker">
+      <input type="text" id="catalog_path" placeholder="点击「选择」按钮选取 .lrcat 文件，或手动输入路径..." value="/Users/aoki/Pictures/Lightroom/Lightroom Catalog.lrcat">
+      <button id="btn_catalog">选择</button>
+    </div>
+  </div>
+  <div id="folder_section" style="display:none; margin-top: 14px;">
+    <label style="font-size:12px; color:var(--text-dim); font-weight:500; display:flex; justify-content:space-between; align-items:center;">
+      目标文件夹<span id="selected_path_display" style="color:var(--accent2); font-weight:600;">全部</span>
+    </label>
+    <div style="display:flex; justify-content:flex-end; margin-bottom:4px;">
+      <button id="btn_clear_labels" style="font-size:11px; padding:3px 10px; background:transparent; border:1px solid var(--accent); color:var(--accent); border-radius:4px; cursor:pointer;">清除选中文件夹标签</button>
+    </div>
+    <div class="folder-tree" id="folder_tree">
+      <div class="folder-loading">正在读取目录结构...</div>
+    </div>
+    <div class="folder-help">
+      勾选复选框选择要检测的文件夹，支持多选。勾选父文件夹会自动选中所有子文件夹。<br>
+      不勾选任何文件夹时默认扫描全部。路径为 Lightroom 目录内的相对路径，具备唯一性。
+    </div>
+  </div>
+</section>
+
+<!-- Row 2: Step Selection -->
+<section class="card">
+  <h2>检测步骤</h2>
+  <div class="steps-row">
+    <label class="step-item">
+      <input type="checkbox" id="step_hdr" checked>
+      <span class="step-label">
+        <strong>HDR</strong>
+        <small>包围曝光检测 + 质量验证 → 标绿</small>
+      </span>
+    </label>
+    <label class="step-item">
+      <input type="checkbox" id="step_pano" checked>
+      <span class="step-label">
+        <strong>全景</strong>
+        <small>全景候选检测 + ORB验证 → 标红</small>
+      </span>
+    </label>
+    <label class="step-item">
+      <input type="checkbox" id="step_hdr_pano">
+      <span class="step-label">
+        <strong>HDR全景</strong>
+        <small>跨包围组全景检测 → 标紫 + 超级堆叠</small>
+      </span>
+    </label>
+  </div>
+</section>
+
+<!-- Row 3: Parameters -->
+<section class="card">
+  <h2>HDR 参数</h2>
+  <div class="param-grid">
+    <div class="param">
+      <label>相邻照片时间间隔上限 <span id="val_max_bracket_gap">15s</span></label>
+      <input type="range" id="max_bracket_gap" min="5" max="30" value="15" step="1">
+    </div>
+    <div class="param">
+      <label>最小EV间隔档位 <span id="val_min_ev_range">1.0</span></label>
+      <input type="range" id="min_ev_range" min="0.3" max="3.0" value="1.0" step="0.1">
+    </div>
+    <div class="param">
+      <label>位移上限（场景不匹配） <span id="val_max_displacement_ratio">1.5%</span></label>
+      <input type="range" id="max_displacement_ratio" min="0.5" max="5.0" value="1.5" step="0.1">
+    </div>
+    <div class="param">
+      <label>缩放差值上限 <span id="val_scale_tolerance">15%</span></label>
+      <input type="range" id="scale_tolerance" min="5" max="35" value="15" step="1">
+    </div>
+    <div class="param">
+      <label>跳Scale检测最低inliers数 <span id="val_inliers_disp_only">30</span></label>
+      <input type="range" id="inliers_disp_only" min="10" max="100" value="30" step="5">
+    </div>
+    <div class="param">
+      <label>模糊判断阈值 <span id="val_blur_ratio_threshold_hdr">0.30</span></label>
+      <input type="range" id="blur_ratio_threshold_hdr" min="0.10" max="0.80" value="0.30" step="0.05">
+    </div>
+    <div class="param">
+      <label>Orphan 时间窗口 <span id="val_orphan_time_window">30s</span></label>
+      <input type="range" id="orphan_time_window" min="10" max="60" value="30" step="5">
+    </div>
+    <div class="param">
+      <label>HDR 标记颜色</label>
+      <select id="hdr_color">
+        <option value="红色">红色</option>
+        <option value="黄色">黄色</option>
+        <option value="绿色" selected>绿色</option>
+        <option value="蓝色">蓝色</option>
+        <option value="紫色">紫色</option>
+      </select>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>全景参数</h2>
+  <div class="param-grid">
+    <div class="param">
+      <label>时间聚类上限 <span id="val_cluster_gap_max">9s</span></label>
+      <input type="range" id="cluster_gap_max" min="3" max="30" value="9" step="1">
+    </div>
+    <div class="param">
+      <label>全景位移范围 <span id="val_pano_disp_range">5.0% — 31.0%</span></label>
+      <div class="dual-range-wrap">
+        <div class="dual-range-track">
+          <input type="range" id="panorama_disp_min" min="1" max="15" value="5" step="0.5" class="range-thumb-min">
+          <input type="range" id="panorama_disp_max" min="15" max="60" value="31" step="0.5" class="range-thumb-max">
+        </div>
+      </div>
+    </div>
+    <div class="param">
+      <label>航拍位移上限 <span id="val_panorama_disp_max_aerial">52.5%</span></label>
+      <input type="range" id="panorama_disp_max_aerial" min="30" max="70" value="52.5" step="0.5">
+    </div>
+    <div class="param">
+      <label>缩放差值上限 <span id="val_pano_scale_tolerance">15%</span></label>
+      <input type="range" id="pano_scale_tolerance" min="5" max="35" value="15" step="1">
+    </div>
+    <div class="param">
+      <label>中心位移下限 <span id="val_center_disp_min">1.5%</span></label>
+      <input type="range" id="center_disp_min" min="0.5" max="5.0" value="1.5" step="0.1">
+    </div>
+    <div class="param">
+      <label>重复判定位移上限 <span id="val_duplicate_disp_max">1.5%</span></label>
+      <input type="range" id="duplicate_disp_max" min="0.5" max="5.0" value="1.5" step="0.1">
+    </div>
+    <div class="param">
+      <label>模糊判断阈值 <span id="val_blur_ratio_threshold_pano">0.40</span></label>
+      <input type="range" id="blur_ratio_threshold_pano" min="0.10" max="0.80" value="0.40" step="0.05">
+    </div>
+    <div class="param">
+      <label>跳Scale检测最低inliers数 <span id="val_inliers_disp_only_pano">30</span></label>
+      <input type="range" id="inliers_disp_only_pano" min="10" max="100" value="30" step="5">
+    </div>
+    <div class="param">
+      <label>全景标记颜色</label>
+      <select id="pano_color">
+        <option value="红色" selected>红色</option>
+        <option value="黄色">黄色</option>
+        <option value="绿色">绿色</option>
+        <option value="蓝色">蓝色</option>
+        <option value="紫色">紫色</option>
+      </select>
+    </div>
+  </div>
+</section>
+
+<!-- Row 4: Action -->
+<section class="card actions">
+  <button id="btn_start" class="btn-primary">开始检测</button>
+  <span id="status" class="status-idle">就绪</span>
+</section>
+
+<!-- Row 5: Log -->
+<section class="card log-section">
+  <h2>运行日志</h2>
+  <div id="log" class="log-box">
+    <div class="log-empty">等待开始...</div>
+  </div>
+</section>
+
+</div>
+
+<!-- Completion Modal -->
+<div id="modal_overlay" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <h3 id="modal_title">检测完成</h3>
+    <p id="modal_msg">所有步骤已执行完毕。</p>
+    <div id="modal_status" style="display:none" class="modal-status"></div>
+    <div class="modal-actions">
+      <button id="modal_restart_btn" class="btn-primary">重启 Lightroom</button>
+      <button id="modal_close_btn">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script src="/ui/app.js"></script>
+</body>
+</html>

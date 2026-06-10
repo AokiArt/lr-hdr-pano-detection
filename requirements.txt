@@ -1,0 +1,6 @@
+flask>=2.3
+pywebview>=4.0
+opencv-python>=4.8
+numpy>=1.24
+exifread>=3.0
+rawpy>=0.18
